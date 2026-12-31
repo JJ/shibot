@@ -1,0 +1,12 @@
+.git
+.github
+node_modules
+.env*
+dot.env
+npm-debug.log*
+*.log
+preso
+index.html
+README.md
+Dockerfile
+.dockerignore
