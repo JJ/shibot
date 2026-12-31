@@ -5,12 +5,18 @@ import axios from "axios";
 import { readFileSync, writeFileSync } from "fs";
 import { argv } from "node:process";
 import { config } from "dotenv";
+import { updatePositionTimestamp } from "../lib/util.js";
 config();
 
-const socket = new WebSocket("wss://stream.aisstream.io/v0/stream");
+const POSITION_FILE = "ship-position.json";
 const API_KEY = process.env.AISSTREAM_API_KEY;
 const GEOAPI_KEY = process.env.GEOAPIFY_API_KEY;
+if (!process.env.SHIP_NAME) {
+  console.error("Missing required environment variable: SHIP_NAME");
+  process.exit(1);
+}
 const SHIP_NAME = process.env.SHIP_NAME.toUpperCase();
+const socket = new WebSocket("wss://stream.aisstream.io/v0/stream");
 console.log("🛳️  Tracking ship", SHIP_NAME);
 const ROUNDING_PRECISION = 4;
 const boundingBoxesFile = argv[2] || "data/mediterraneo.json";
@@ -68,7 +74,24 @@ socket.addEventListener("message", (event) => {
         if ("city" in properties) {
           data.city = properties.city;
         }
-        writeFileSync("ship-position.json", JSON.stringify(data));
+        const updatedData = updatePositionTimestamp(
+          readPreviousPosition(),
+          data
+        );
+        writeFileSync(POSITION_FILE, JSON.stringify(updatedData));
       });
   }
 });
+
+function readPreviousPosition() {
+  try {
+    return JSON.parse(
+      readFileSync(POSITION_FILE, { encoding: "utf8", flag: "r" })
+    );
+  } catch (error) {
+    if (error.code === "ENOENT" || error instanceof SyntaxError) {
+      return null;
+    }
+    throw error;
+  }
+}
